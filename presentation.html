@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI DEV CRASH COURSE</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@100;300;400;700;800&family=Space+Mono:wght@400;700&display=swap');
+
+  :root {
+    --green: #00ff41;
+    --green-dim: #00cc33;
+    --green-dark: #003b0a;
+    --bg: #020d04;
+    --bg2: #040f06;
+    --amber: #ffaa00;
+    --red: #ff2244;
+    --cyan: #00ffee;
+    --white: #d4ffdc;
+    --gray: #1a2e1c;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--green);
+    font-family: 'JetBrains Mono', monospace;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+    cursor: none;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.15) 2px, rgba(0,0,0,0.15) 4px);
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,0.85) 100%);
+    pointer-events: none;
+    z-index: 9998;
+  }
+
+  .cursor {
+    position: fixed;
+    width: 14px;
+    height: 20px;
+    background: var(--green);
+    z-index: 99999;
+    pointer-events: none;
+    animation: blink 1s step-end infinite;
+    mix-blend-mode: screen;
+    transform: translate(-50%, -50%);
+  }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+  @keyframes glitch {
+    0%   { transform: translate(0); clip-path: none; }
+    20%  { transform: translate(-3px, 2px); clip-path: polygon(0 20%,100% 20%,100% 40%,0 40%); color:var(--red); }
+    40%  { transform: translate(3px, -2px); clip-path: polygon(0 60%,100% 60%,100% 80%,0 80%); color:var(--cyan); }
+    60%  { transform: translate(-1px, 1px); clip-path: none; }
+    80%  { transform: translate(2px, -1px); }
+    100% { transform: translate(0); clip-path: none; }
+  }
+
+  @keyframes flicker { 0%,95%,100%{opacity:1} 96%{opacity:.8} 97%{opacity:1} 98%{opacity:.7} 99%{opacity:1} }
+  @keyframes fadeUp  { from{transform:translateY(20px);opacity:0} to{transform:translateY(0);opacity:1} }
+  @keyframes scanline-move { 0%{top:-10%} 100%{top:110%} }
+
+  .scanline-sweep {
+    position: fixed; width: 100%; height: 4px;
+    background: linear-gradient(to bottom, transparent, rgba(0,255,65,0.08), transparent);
+    z-index: 9997; animation: scanline-move 6s linear infinite; pointer-events: none;
+  }
+
+
+
+  /* SLIDES */
+  .slides { position: relative; width: 100vw; height: 100vh; }
+
+  .slide {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+    padding: 70px 80px 50px;
+    opacity: 0;
+    transform: translateX(100%);
+    transition: transform 0.4s cubic-bezier(0.23, 1, 0.32, 1), opacity 0.4s ease;
+    pointer-events: none;
+    animation: flicker 8s infinite;
+    visibility: hidden;
+  }
+  .slide.active    { opacity: 1; transform: translateX(0);     pointer-events: all; visibility: visible; }
+  .slide.exit-left { opacity: 0; transform: translateX(-100%); pointer-events: none; visibility: visible; }
+  .slide.enter-right { transform: translateX(100%); opacity: 0; visibility: visible; }
+
+  /* TOP / BOTTOM BARS */
+  .top-bar {
+    position: fixed; top: 0; left: 0; right: 0; height: 40px;
+    background: var(--bg2); border-bottom: 1px solid var(--green-dark);
+    display: flex; align-items: center; padding: 0 20px; z-index: 1000; gap: 12px;
+  }
+  .top-bar .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .dot.r{background:#ff5f57} .dot.y{background:#ffbd2e} .dot.g{background:#28ca41}
+  .top-bar .path { flex:1; text-align:center; font-size:12px; color:var(--green-dim); opacity:.7; }
+  .top-bar .counter { font-size:12px; color:var(--green-dim); opacity:.6; }
+
+  .bottom-bar {
+    position: fixed; bottom: 0; left: 0; right: 0; height: 32px;
+    background: var(--bg2); border-top: 1px solid var(--green-dark);
+    display: flex; align-items: center; padding: 0 20px;
+    z-index: 1000; gap: 24px; font-size: 11px; color: var(--green-dim); opacity: .6;
+  }
+  .bottom-bar span { display:flex; align-items:center; gap:6px; }
+
+  .progress-track {
+    position: fixed; bottom: 32px; left: 0; right: 0; height: 2px;
+    background: var(--green-dark); z-index: 1001;
+  }
+  .progress-fill {
+    height: 100%; background: var(--green);
+    box-shadow: 0 0 8px var(--green); transition: width 0.4s ease;
+  }
+
+  /* SLIDE ELEMENTS */
+  .prompt { color:var(--green-dim); font-size:14px; margin-bottom:10px; opacity:.7; }
+  .prompt::before { content:'$ '; color:var(--amber); }
+
+  .slide-number {
+    position:absolute; top:60px; right:80px;
+    font-size:11px; color:var(--green-dim); opacity:.3;
+    writing-mode:vertical-rl; letter-spacing:4px;
+  }
+
+  h1.title {
+    font-size: clamp(42px,7vw,90px); font-weight:800; line-height:.95;
+    letter-spacing:-2px; color:var(--green);
+    text-shadow:0 0 30px rgba(0,255,65,.4); margin-bottom:20px;
+  }
+  h1.title .glitch { display:inline-block; }
+  h1.title .glitch:hover { animation:glitch .3s infinite; }
+
+  h2.section-title {
+    font-size:clamp(28px,5vw,60px); font-weight:700; color:var(--green);
+    text-shadow:0 0 20px rgba(0,255,65,.3); margin-bottom:16px; line-height:1;
+  }
+
+  .subtitle {
+    font-size:clamp(14px,1.8vw,18px); color:var(--green-dim); opacity:.8;
+    max-width:600px; line-height:1.7; margin-bottom:32px;
+  }
+
+  .tag {
+    display:inline-block; background:transparent;
+    border:1px solid var(--green-dark); color:var(--green-dim);
+    padding:4px 12px; font-size:11px; letter-spacing:2px;
+    text-transform:uppercase; margin-bottom:20px;
+  }
+
+  /* LINKS */
+  a {
+    cursor: pointer;
+    position: relative;
+    z-index: 10;
+  }
+
+  a.grid-item { cursor: pointer; }
+  a.grid-item:hover {
+    border-color:var(--green); background:rgba(0,255,65,.03);
+    box-shadow:0 0 20px rgba(0,255,65,.1);
+  }
+
+  .grid-item span.chip {
+    display:inline-block; margin-top:12px;
+    font-size:10px; letter-spacing:2px; color:var(--amber);
+    opacity:.8; font-family:'JetBrains Mono',monospace;
+    transition: opacity .2s, color .2s;
+  }
+  a.grid-item:hover span.chip { opacity:1; color:var(--green); }
+  .grid-item span.chip.green { color:var(--green); }
+
+  /* standalone chip links (outside grid-items) */
+  a.chip {
+    display:inline-block; margin-top:12px;
+    font-size:10px; letter-spacing:2px; color:var(--amber);
+    opacity:.8; text-decoration:none;
+    font-family:'JetBrains Mono',monospace;
+    transition: opacity .2s, color .2s;
+    cursor: pointer;
+  }
+  a.chip:hover { opacity:1; color:var(--green); text-decoration:underline; }
+  a.chip.green { color:var(--green); }
+
+  a.link-inline {
+    color:var(--amber); text-decoration:none;
+    border-bottom:1px solid rgba(255,170,0,.3);
+    transition: color .2s, border-color .2s;
+  }
+  a.link-inline:hover { color:var(--green); border-bottom-color:var(--green); }
+
+  a.fn-link {
+    color:var(--green); text-decoration:none;
+    font-family:'JetBrains Mono',monospace;
+    transition: color .2s;
+  }
+  a.fn-link:hover { color:var(--cyan); text-decoration:underline; }
+
+  a.list-link {
+    color:var(--green-dim); font-size:11px; opacity:.5;
+    margin-left:auto; flex-shrink:0; text-decoration:none;
+    font-family:'JetBrains Mono',monospace;
+    transition: opacity .2s, color .2s;
+  }
+  a.list-link:hover { opacity:1; color:var(--amber); }
+
+  /* CODE BLOCK */
+  .code-block {
+    background:var(--gray); border:1px solid var(--green-dark);
+    border-left:3px solid var(--green);
+    padding:22px 26px; font-size:15px; line-height:1.8;
+    max-width:700px; width:100%; position:relative; margin:16px 0;
+  }
+  .code-block .lang {
+    position:absolute; top:8px; right:12px;
+    font-size:9px; letter-spacing:2px; color:var(--green-dim);
+    opacity:.4; text-transform:uppercase;
+  }
+  .code-block .key   { color:var(--cyan); }
+  .code-block .str   { color:var(--amber); }
+  .code-block .cmt   { color:#4a6b4d; }
+  .code-block .fn    { color:var(--green); }
+  .code-block .punct { color:var(--green-dim); opacity:.5; }
+
+  /* GRID */
+  .grid {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+    gap:16px; max-width:900px; width:100%; margin-top:8px;
+  }
+
+  .grid-item {
+    border:1px solid var(--green-dark); padding:20px; position:relative;
+    transition: all .2s;
+    display: block;
+    text-decoration: none;
+    color: inherit;
+  }
+  .grid-item:hover {
+    border-color:var(--green); background:rgba(0,255,65,.03);
+    box-shadow:0 0 20px rgba(0,255,65,.1);
+  }
+  .grid-item::before {
+    content:attr(data-n); position:absolute; top:8px; right:12px;
+    font-size:9px; color:var(--green-dim); opacity:.3; letter-spacing:1px;
+  }
+  .grid-item h3 {
+    font-size:15px; font-weight:700; color:var(--green);
+    margin-bottom:8px; letter-spacing:1px; text-transform:uppercase;
+  }
+  .grid-item p { font-size:13px; color:var(--green-dim); opacity:.7; line-height:1.6; }
+
+  /* LIST */
+  .term-list { list-style:none; margin-top:14px; max-width:700px; }
+  .term-list li {
+    padding:12px 0; border-bottom:1px solid var(--green-dark);
+    font-size:15px; color:var(--white); opacity:.85;
+    display:flex; align-items:baseline; gap:14px;
+  }
+  .term-list li::before { content:'>'; color:var(--green); font-weight:700; flex-shrink:0; }
+
+  /* MCP FLOW */
+  .mcp-flow { display:flex; align-items:center; gap:0; margin:28px 0; flex-wrap:wrap; }
+  .mcp-box {
+    border:1px solid var(--green); padding:14px 20px; font-size:13px;
+    text-align:center; min-width:120px; color:var(--green);
+    text-transform:uppercase; letter-spacing:1px;
+  }
+  .mcp-box small { display:block; font-size:10px; color:var(--green-dim); opacity:.5; margin-top:4px; text-transform:none; letter-spacing:0; }
+  .mcp-arrow { font-size:14px; color:var(--green-dim); opacity:.5; padding:0 8px; }
+  .mcp-box.highlight { border-color:var(--cyan); color:var(--cyan); box-shadow:0 0 20px rgba(0,255,238,.2); }
+
+  /* QUOTE */
+  .quote-block { border-left:3px solid var(--amber); padding:18px 26px; margin:20px 0; max-width:650px; }
+  .quote-block p { font-size:16px; color:var(--white); opacity:.85; line-height:1.8; font-style:italic; }
+  .quote-block cite { display:block; margin-top:10px; font-size:11px; color:var(--amber); opacity:.7; font-style:normal; letter-spacing:2px; }
+
+  /* TWO COL */
+  .two-col { display:grid; grid-template-columns:1fr 1fr; gap:40px; max-width:900px; width:100%; margin-top:16px; }
+  .col-block h4 {
+    font-size:12px; letter-spacing:3px; text-transform:uppercase;
+    color:var(--amber); margin-bottom:14px; padding-bottom:10px;
+    border-bottom:1px solid var(--green-dark);
+  }
+  .col-block ul { list-style:none; }
+  .col-block ul li {
+    font-size:14px; color:var(--white); opacity:.75;
+    padding:8px 0; padding-left:16px;
+    border-bottom:1px solid rgba(0,255,65,.05); position:relative;
+  }
+  .col-block ul li::before { content:'—'; position:absolute; left:0; color:var(--green-dim); opacity:.4; }
+
+  /* DECO */
+  .ascii-art {
+    position:absolute; right:80px; bottom:80px; font-size:10px; line-height:1.4;
+    color:var(--green-dim); opacity:.15; font-family:monospace; white-space:pre; pointer-events:none;
+  }
+  .corner-deco { position:absolute; font-size:9px; color:var(--green-dim); opacity:.2; letter-spacing:2px; }
+  .corner-deco.tl { top:60px; left:80px; }
+
+  /* NAV HINT */
+  .nav-hint { display:flex; gap:16px; margin-top:40px; align-items:center; }
+  .key-btn {
+    border:1px solid var(--green-dark); padding:6px 12px; font-size:12px;
+    color:var(--green-dim); opacity:.6; display:flex; align-items:center; gap:6px;
+  }
+
+  .hl       { color:var(--green); font-weight:700; }
+  .hl-amber { color:var(--amber); }
+  .hl-cyan  { color:var(--cyan); }
+  .hl-red   { color:var(--red); }
+
+  /* STAGGER ANIMATIONS — only trigger when slide is active */
+  .slide.active .grid-item { animation: fadeUp 0.5s both; }
+  .slide.active .grid-item:nth-child(1){animation-delay:.05s}
+  .slide.active .grid-item:nth-child(2){animation-delay:.10s}
+  .slide.active .grid-item:nth-child(3){animation-delay:.15s}
+  .slide.active .grid-item:nth-child(4){animation-delay:.20s}
+  .slide.active .grid-item:nth-child(5){animation-delay:.25s}
+  .slide.active .grid-item:nth-child(6){animation-delay:.30s}
+
+  /* When not active, reset grid items to invisible so animation replays on re-entry */
+  .slide:not(.active) .grid-item {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+
+  .slide.active .term-list li { animation: fadeUp 0.4s both; }
+  .slide.active .term-list li:nth-child(1){animation-delay:.05s}
+  .slide.active .term-list li:nth-child(2){animation-delay:.10s}
+  .slide.active .term-list li:nth-child(3){animation-delay:.15s}
+  .slide.active .term-list li:nth-child(4){animation-delay:.20s}
+  .slide.active .term-list li:nth-child(5){animation-delay:.25s}
+  .slide.active .term-list li:nth-child(6){animation-delay:.30s}
+
+  /* Same reset for list items */
+  .slide:not(.active) .term-list li {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+
+  /* MENU BUTTON */
+  .menu-btn {
+    background: transparent;
+    border: 1px solid var(--green-dark);
+    color: var(--green-dim);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    padding: 3px 10px;
+    cursor: pointer;
+    transition: all .2s;
+    opacity: .7;
+  }
+  .menu-btn:hover { border-color: var(--green); color: var(--green); opacity: 1; }
+
+  /* MENU OVERLAY */
+  .menu-overlay {
+    position: fixed; inset: 0;
+    background: rgba(2, 13, 4, 0.85);
+    backdrop-filter: blur(4px);
+    z-index: 9000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .25s ease;
+  }
+  .menu-overlay.open {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  .menu-panel {
+    border: 1px solid var(--green-dark);
+    background: var(--bg2);
+    width: 460px;
+    max-width: 90vw;
+    box-shadow: 0 0 60px rgba(0,255,65,.08);
+    transform: translateY(16px);
+    transition: transform .25s ease;
+  }
+  .menu-overlay.open .menu-panel { transform: translateY(0); }
+
+  .menu-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--green-dark);
+  }
+  .menu-title {
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--amber);
+    opacity: .8;
+  }
+  .menu-close {
+    background: transparent;
+    border: none;
+    color: var(--green-dim);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    opacity: .5;
+    transition: opacity .2s;
+  }
+  .menu-close:hover { opacity: 1; }
+
+  .menu-nav { padding: 8px 0; }
+
+  .menu-item {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 11px 20px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background .15s;
+    border-left: 2px solid transparent;
+  }
+  .menu-item:hover {
+    background: rgba(0,255,65,.04);
+    border-left-color: var(--green);
+  }
+  .menu-item.current {
+    border-left-color: var(--amber);
+    background: rgba(255,170,0,.04);
+  }
+  .mi-num {
+    font-size: 10px;
+    color: var(--green-dim);
+    opacity: .4;
+    width: 20px;
+    flex-shrink: 0;
+  }
+  .menu-item.current .mi-num { opacity: 1; color: var(--amber); }
+  .mi-label {
+    flex: 1;
+    font-size: 13px;
+    color: var(--white);
+    opacity: .75;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .menu-item:hover .mi-label,
+  .menu-item.current .mi-label { opacity: 1; }
+  .mi-arrow {
+    font-size: 11px;
+    color: var(--green);
+    opacity: 0;
+    transition: opacity .15s;
+  }
+  .menu-item:hover .mi-arrow { opacity: .6; }
+  .menu-item.current .mi-arrow { opacity: 1; color: var(--amber); }
+
+  @media (max-width:768px) {
+    .slide { padding:50px 30px; padding-top:60px; }
+    .ascii-art { display:none; }
+    .two-col { grid-template-columns:1fr; }
+    .slide-number { display:none; }
+    h1.title { font-size:36px; }
+    h2.section-title { font-size:28px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="cursor" id="cursor"></div>
+<div class="scanline-sweep"></div>
+
+
+<div class="top-bar">
+  <div class="dot r"></div><div class="dot y"></div><div class="dot g"></div>
+  <div class="path">~/dev/ai-crash-course — bash</div>
+  <div class="counter" id="counter">01 / 11</div>
+  <button class="menu-btn" id="menuBtn">⌘ MENU</button>
+</div>
+
+<!-- MENU OVERLAY -->
+<div class="menu-overlay" id="menuOverlay">
+  <div class="menu-panel">
+    <div class="menu-header">
+      <span class="menu-title">// ÍNDICE DE SLIDES</span>
+      <button class="menu-close" id="menuClose">✕ FECHAR</button>
+    </div>
+    <nav class="menu-nav" id="menuNav">
+      <a class="menu-item" data-index="0"><span class="mi-num">01</span><span class="mi-label">Intro — AI Dev Crash Course</span><span class="mi-arrow">→</span></a>
+      <a class="menu-item" data-index="1"><span class="mi-num">02</span><span class="mi-label">Os Modelos</span><span class="mi-arrow">→</span></a>
+      <a class="menu-item" data-index="2"><span class="mi-num">03</span><span class="mi-label">Sobre Benchmarks</span><span class="mi-arrow">→</span></a>
+      <a class="menu-item" data-index="3"><span class="mi-num">04</span><span class="mi-label">IDEs & Extensões</span><span class="mi-arrow">→</span></a>
+      <a class="menu-item" data-index="4"><span class="mi-num">05</span><span class="mi-label">AI no Terminal</span><span class="mi-arrow">→</span></a>
+      <a class="menu-item" data-index="5"><span class="mi-num">06</span><span class="mi-label">Skills (Vercel)</span><span class="mi-arrow">→</span></a>
+      <a class="menu-item" data-index="6"><span class="mi-num">07</span><span class="mi-label">O que é MCP</span><span class="mi-arrow">→</span></a>
+      <a class="menu-item" data-index="7"><span class="mi-num">08</span><span class="mi-label">MCPs Úteis</span><span class="mi-arrow">→</span></a>
+      <a class="menu-item" data-index="8"><span class="mi-num">09</span><span class="mi-label">Web MCP (Google)</span><span class="mi-arrow">→</span></a>
+      <a class="menu-item" data-index="9"><span class="mi-num">10</span><span class="mi-label">Arsenal Completo</span><span class="mi-arrow">→</span></a>
+      <a class="menu-item" data-index="10"><span class="mi-num">11</span><span class="mi-label">Keep Shipping, Vibe Coding</span><span class="mi-arrow">→</span></a>
+    </nav>
+  </div>
+</div>
+
+<div class="bottom-bar">
+  <span>⬡ UTF-8</span>
+  <span>⬡ UNIX</span>
+  <span>⬡ AI DEV CRASH COURSE</span>
+  <span style="margin-left:auto">← → para navegar</span>
+</div>
+
+<div class="progress-track"><div class="progress-fill" id="progress"></div></div>
+
+<div class="slides" id="slides">
+
+  <!-- 01 COVER -->
+  <div class="slide active" data-slide="0">
+    <div class="corner-deco tl">// 2025.CRASH_COURSE</div>
+    <div class="prompt">exec --session "ai_tools_crash_course"</div>
+    <h1 class="title">
+      <span class="glitch">AI DEV</span><br>
+      <span style="color:var(--green-dim);font-weight:300">CRASH</span><br>
+      <span class="glitch">COURSE</span>
+    </h1>
+    <p class="subtitle">
+      Modelos, IDEs, Terminais, MCPs e o estado da arte das ferramentas
+      que estão mudando como a gente escreve código.
+    </p>
+    <div class="nav-hint">
+      <div class="key-btn">← → navegar</div>
+      <div class="key-btn">ESC menu</div>
+    </div>
+    <pre class="ascii-art">
+ ██████╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔════╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║     ██████╔╝███████║███████╗███████║
+██║     ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╗██║  ██║██║  ██║███████║██║  ██║
+ ╚═════╝╚═╝  ╚═╝╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+    </pre>
+    <div class="slide-number">01</div>
+  </div>
+
+  <!-- 02 MODELOS -->
+  <div class="slide" data-slide="1">
+    <div class="prompt">ls -la ~/models/</div>
+    <div class="tag">// 01 — modelos</div>
+    <h2 class="section-title">OS MODELOS</h2>
+    <p class="subtitle" style="margin-bottom:12px">
+      Cada modelo tem um perfil diferente. Eles divulgam benchmarks que convencem —
+      mas o que importa é o que funciona no seu workflow.
+    </p>
+    <div class="grid">
+      <a class="grid-item" data-n="01" href="https://claude.com/pricing" target="_blank" rel="noopener">
+        <h3>Claude Opus</h3>
+        <p>Melhor raciocínio, tasks complexas e análise profunda. Referência para código difícil.</p>
+        <span class="chip">claude.com/pricing ↗</span>
+      </a>
+      <a class="grid-item" data-n="02" href="https://openai.com/codex/" target="_blank" rel="noopener">
+        <h3>Codex (OpenAI)</h3>
+        <p>Bom para tarefas gerais, muito similiar ao opus 4.6 (codex-5.3). Agente nativo.</p>
+        <span class="chip">openai.com/codex ↗</span>
+      </a>
+      <a class="grid-item" data-n="03" href="https://gemini.google/subscriptions/" target="_blank" rel="noopener">
+        <h3>Gemini</h3>
+        <p>Melhor integração com o ecossistema Google. Muito bom para UI/UX. Flash é rápido e barato.</p>
+        <span class="chip">gemini.google ↗</span>
+      </a>
+      <a class="grid-item" data-n="04" href="https://z.ai/subscribe" target="_blank" rel="noopener">
+        <h3>Kimi (Moonshot)</h3>
+        <p>Contexto enorme, alternativa interessante vinda da China. Preço ótimo, bons feedbacks.</p>
+        <span class="chip">z.ai/subscribe ↗</span>
+      </a>
+    </div>
+    <div class="slide-number">02</div>
+  </div>
+
+  <!-- 03 BENCHMARKS -->
+  <div class="slide" data-slide="2">
+    <div class="prompt">cat /etc/benchmarks/CAVEAT.md</div>
+    <div class="tag">// 02 — benchmarks</div>
+    <h2 class="section-title">SOBRE BENCHMARKS</h2>
+    <div class="code-block">
+      <div class="lang">markdown</div>
+      <div><span class="cmt"># WARNING: benchmark theatre ahead</span></div>
+      <div>&nbsp;</div>
+      <div><span class="key">rule_1</span><span class="punct">:</span> <span class="str">"Toda empresa divulga o resultado que convém."</span></div>
+      <div><span class="key">rule_2</span><span class="punct">:</span> <span class="str">"Benchmarks são fotografias estáticas, modelos evoluem."</span></div>
+      <div><span class="key">rule_3</span><span class="punct">:</span> <span class="str">"O melhor modelo é o que funciona pro SEU caso."</span></div>
+      <div>&nbsp;</div>
+      <div><span class="cmt"># Onde encontrar análises mais honestas:</span></div>
+      <div><a class="fn-link" href="https://www.vellum.ai/blog" target="_blank" rel="noopener">vellum.ai/blog</a> <span class="cmt">← comparativos independentes</span></div>
+      <div><a class="fn-link" href="https://artificialanalysis.ai/" target="_blank" rel="noopener">https://artificialanalysis.ai/</a> <span class="cmt">← índice geral</span></div>
+      <div><span class="fn">twitter/x</span> <span class="cmt">← devs testando em tempo real</span></div>
+    </div>
+    <p class="subtitle" style="margin-top:8px;font-size:12px;max-width:600px">
+      Confie em quem testa antes de você:
+      <a class="link-inline" href="https://www.youtube.com/@LucasMontano" target="_blank" rel="noopener">@LucasMontano</a>,
+      <a class="link-inline" href="https://x.com/ThePrimeagen" target="_blank" rel="noopener">@ThePrimeagen</a>,
+      <a class="link-inline" href="https://x.com/theo" target="_blank" rel="noopener">@theo</a>,
+      <a class="link-inline" href="https://x.com/ocodista" target="_blank" rel="noopener">@ocodista</a>,
+      <a class="link-inline" href="https://x.com/VictorTaelin" target="_blank" rel="noopener">@VictorTaelin</a>,
+      <a class="link-inline" href="https://x.com/gkpacker" target="_blank" rel="noopener">@gkpacker</a>,
+      <a class="link-inline" href="https://x.com/lucasmourao_" target="_blank" rel="noopener">@lucasmourao_</a>
+    </p>
+    <div class="slide-number">03</div>
+  </div>
+
+  <!-- 04 IDEs -->
+  <div class="slide" data-slide="3">
+    <div class="prompt">which ide && echo $VERSION</div>
+    <div class="tag">// 03 — ides & extensões</div>
+    <h2 class="section-title">IDEs & EXTENSÕES</h2>
+    <p class="subtitle" style="margin-bottom:12px">
+      O Copilot é o mais maduro para uso no trabalho. Cursor, Codex e Antigravity
+      são apostas para quem quer explorar IDEs com IA nativa.
+    </p>
+    <div class="grid" style="grid-template-columns:repeat(2,1fr)">
+      <a class="grid-item" data-n="→" href="https://github.com/features/copilot/plans?locale=pt-BR" target="_blank" rel="noopener">
+        <h3>GitHub Copilot</h3>
+        <p>O mais integrado ao fluxo corporativo. Chat, autocompletar, review inline. Roda no VSCode, JetBrains.</p>
+        <span class="chip">github.com/features/copilot ↗</span>
+      </a>
+      <a class="grid-item" data-n="→" href="https://cursor.com/pricing" target="_blank" rel="noopener">
+        <h3>Cursor</h3>
+        <p>Fork do VSCode com IA nativa. Muito bom para trabalhar em bases de código grandes com context window.</p>
+        <span class="chip">cursor.com/pricing ↗</span>
+      </a>
+      <a class="grid-item" data-n="→" href="https://openai.com/codex/" target="_blank" rel="noopener">
+        <h3>OpenAI Codex</h3>
+        <p>Agente que executa tasks de código em sandbox. Paralelo, sem bloquear seu editor.</p>
+        <span class="chip">openai.com/codex ↗</span>
+      </a>
+      <a class="grid-item" data-n="→" href="https://antigravity.google/" target="_blank" rel="noopener">
+        <h3>Antigravity</h3>
+        <p>Projeto experimental do Google. Interface diferente, integração profunda com Gemini.</p>
+        <span class="chip">antigravity.google ↗</span>
+      </a>
+    </div>
+    <div class="slide-number">04</div>
+  </div>
+
+  <!-- 05 TERMINAL -->
+  <div class="slide" data-slide="4">
+    <div class="prompt">echo $SHELL && cat ~/.ai_terminal_config</div>
+    <div class="tag">// 04 — terminal ai</div>
+    <h2 class="section-title">AI NO TERMINAL</h2>
+    <p class="subtitle" style="margin-bottom:16px">
+      Para quem vive no terminal, essas ferramentas trazem o agente direto para onde você já trabalha.
+    </p>
+    <div class="grid" style="grid-template-columns:repeat(3,1fr);max-width:750px">
+      <a class="grid-item" data-n="01" href="https://opencode.ai/" target="_blank" rel="noopener">
+        <h3>OpenCode</h3>
+        <p>Interface TUI incrível. Plan mode, execução, atalhos excelentes. Suporta vários modelos.</p>
+        <span class="chip green">⭐ opencode.ai ↗</span>
+      </a>
+      <a class="grid-item" data-n="02" href="https://claude.com/product/claude-code" target="_blank" rel="noopener">
+        <h3>Claude Code</h3>
+        <p>O mais famoso hoje. Usa os modelos Anthropic diretamente. Referência em agentic coding.</p>
+        <span class="chip">claude.com/product ↗</span>
+      </a>
+      <a class="grid-item" data-n="03" href="https://github.com/features/copilot/cli?locale=pt-BR" target="_blank" rel="noopener">
+        <h3>Copilot CLI</h3>
+        <p>Novo da GitHub. Sugestões de comandos, explicação de erros, ainda amadurecendo.</p>
+        <span class="chip">github.com/copilot ↗</span>
+      </a>
+    </div>
+    <div class="quote-block" style="margin-top:16px">
+      <p>⚠ Atenção: usar conta pessoal do Gemini/Claude no OpenCode pode resultar em ban. Use API keys dedicadas.</p>
+    </div>
+    <div class="slide-number">05</div>
+  </div>
+
+  <!-- 06 SKILLS -->
+  <div class="slide" data-slide="5">
+    <div class="prompt">npx skills add https://github.com/vercel-labs/skills --skill find-skills</div>
+    <div class="tag">// 05 — skills (vercel)</div>
+    <h2 class="section-title">SKILLS</h2>
+    <div class="two-col">
+      <div>
+        <p class="subtitle" style="font-size:12px;margin-bottom:16px">
+          Skills são <span class="hl">instruções estruturadas</span> que você instala no repositório
+          para que o agente siga boas práticas específicas de forma automática.
+        </p>
+        <div class="code-block" style="font-size:11px">
+          <div class="lang">bash</div>
+          <span class="cmt"># Instalar uma skill de design para frontend</span><br>
+          <span class="fn">npx</span> <span class="str">skills</span> add https://github.com/anthropics/skills --skill frontend-design<br><br>
+          <span class="cmt"># Refatorar componente com skill ativa</span><br>
+          <span class="fn">agent</span><span class="punct">:</span> <span class="str">"refatore Button.tsx seguindo as skills"</span>
+        </div>
+      </div>
+      <div>
+        <div class="col-block">
+          <h4>Casos de uso</h4>
+          <ul>
+            <li>Substituir code review manual</li>
+            <li>Forçar padrões de UI/UX</li>
+            <li>Acessibilidade automática</li>
+            <li>Vem embutido nas libs</li>
+            <li>Configurável por projeto</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <p style="font-size:10px;color:var(--green-dim);opacity:.6;margin-top:16px">
+      → <a class="fn-link" href="https://skills.sh/hot" target="_blank" rel="noopener">skills.sh/hot</a> — catálogo oficial Vercel
+    </p>
+    <div class="slide-number">06</div>
+  </div>
+
+  <!-- 07 MCP CONCEITO -->
+  <div class="slide" data-slide="6">
+    <div class="prompt">man mcp && grep "protocol" /docs/mcp.md</div>
+    <div class="tag">// 06 — model context protocol</div>
+    <h2 class="section-title">O QUE É MCP</h2>
+    <p class="subtitle" style="margin-bottom:16px;font-size:12px;max-width:700px">
+      MCP é um <span class="hl">tradutor</span>: converte a intenção da IA (texto)
+      em execução real de código via JSON-RPC 2.0, por <span class="hl-cyan">stdio</span> (local) ou <span class="hl-cyan">SSE</span> (remoto).
+    </p>
+    <div class="mcp-flow">
+      <div class="mcp-box"><strong>USUÁRIO</strong><small>faz a pergunta</small></div>
+      <div class="mcp-arrow">→</div>
+      <div class="mcp-box"><strong>IA / LLM</strong><small>interpreta intenção</small></div>
+      <div class="mcp-arrow">→</div>
+      <div class="mcp-box highlight"><strong>MCP SERVER</strong><small>tools/call JSON</small></div>
+      <div class="mcp-arrow">→</div>
+      <div class="mcp-box"><strong>CÓDIGO</strong><small>db, api, fs...</small></div>
+      <div class="mcp-arrow">←</div>
+      <div class="mcp-box"><strong>RESPOSTA</strong><small>resultado em texto</small></div>
+    </div>
+    <div class="two-col" style="margin-top:16px;max-width:700px">
+      <div class="col-block">
+        <h4>stdio — local</h4>
+        <ul>
+          <li>Processo local no terminal</li>
+          <li>Sem necessidade de internet</li>
+          <li>Instantâneo</li>
+          <li>Ex: deletar arquivos</li>
+        </ul>
+      </div>
+      <div class="col-block">
+        <h4>sse — remoto</h4>
+        <ul>
+          <li>HTTP POST + stream</li>
+          <li>Server em cloud (AWS, Heroku)</li>
+          <li>Conecta a DBs remotos</li>
+          <li>Ex: Figma MCP, Grafana MCP</li>
+        </ul>
+      </div>
+    </div>
+    <div class="slide-number">07</div>
+  </div>
+
+  <!-- 08 MCPs PRÁTICOS -->
+  <div class="slide" data-slide="7">
+    <div class="prompt">npx @modelcontextprotocol/inspector && list_tools</div>
+    <div class="tag">// 07 — mcps na prática</div>
+    <h2 class="section-title">MCPs ÚTEIS</h2>
+    <ul class="term-list">
+      <li>
+        <div>
+          <span class="hl">Figma MCP</span> — IA lê design, reproduz componentes automaticamente
+          <span class="hl-amber" style="font-size:9px;margin-left:8px">requer PRO</span>
+        </div>
+        <a class="list-link" href="https://help.figma.com/hc/pt-br/articles/32132100833559" target="_blank" rel="noopener">figma.com/mcp ↗</a>
+      </li>
+      <li>
+        <div><span class="hl">Jira MCP</span> — Lê tasks, atualiza status, comenta com links de commit</div>
+        <a class="list-link" href="https://www.atlassian.com/blog/announcements/remote-mcp-server" target="_blank" rel="noopener">atlassian.com/mcp ↗</a>
+      </li>
+      <li>
+        <div><span class="hl">Grafana MCP</span> — Query dashboards, cria gráficos, analisa alertas</div>
+        <a class="list-link" href="https://github.com/grafana/mcp-grafana" target="_blank" rel="noopener">github/grafana ↗</a>
+      </li>
+      <li>
+        <div><span class="hl">Sentry / Splunk MCP</span> — Analisa stack traces, cruza com alertas</div>
+        <a class="list-link" href="https://splunkbase.splunk.com/app/7931" target="_blank" rel="noopener">splunkbase ↗</a>
+      </li>
+      <li>
+        <div><span class="hl">Playwright MCP</span> — Controla browser headless para automação</div>
+        <a class="list-link" href="https://playwright.dev" target="_blank" rel="noopener">playwright.dev ↗</a>
+      </li>
+      <li>
+        <div><span class="hl">MCP Inspector</span> — Inspeciona e testa servidores MCP localmente</div>
+        <a class="list-link" href="https://www.npmjs.com/package/@modelcontextprotocol/inspector" target="_blank" rel="noopener">npx inspector ↗</a>
+      </li>
+    </ul>
+    <p style="font-size:10px;color:var(--red);opacity:.8;margin-top:16px">⚠ MCPs gastam muitos tokens — use com critério e monitore o uso</p>
+    <div class="slide-number">08</div>
+  </div>
+
+  <!-- 09 WEBMCP -->
+  <div class="slide" data-slide="8">
+    <div class="prompt">chrome --enable-features=WebMCP && cat /docs/webmcp.md</div>
+    <div class="tag">// 08 — webmcp (google)</div>
+    <h2 class="section-title">WEB MCP</h2>
+    <p class="subtitle" style="font-size:12px;margin-bottom:16px;max-width:650px">
+      O problema das abordagens tradicionais: o agente precisa tirar screenshots,
+      parsear HTML enorme, gastar tokens à toa. O Google resolveu isso com <span class="hl">WebMCP</span>.
+    </p>
+    <div class="two-col" style="max-width:750px">
+      <div class="col-block">
+        <h4>Imperative API</h4>
+        <ul>
+          <li>Funções JS pré-definidas pro agente</li>
+          <li>O browser expõe ações tipadas</li>
+          <li>IA chama direto sem parsear DOM</li>
+          <li>Muito mais barato em tokens</li>
+        </ul>
+      </div>
+      <div class="col-block">
+        <h4>Declarative API</h4>
+        <ul>
+          <li>Tags semânticas no HTML</li>
+          <li>Popula um MCP automaticamente</li>
+          <li>IA entende estrutura da página</li>
+          <li>Fácil de adotar incrementalmente</li>
+        </ul>
+      </div>
+    </div>
+    <div class="code-block" style="margin-top:16px;font-size:11px">
+      <div class="lang">usecase</div>
+      <span class="cmt"># Sem WebMCP: screenshot + HTML = 50k tokens</span><br>
+      <span class="cmt"># Com WebMCP: função tipada = &lt;500 tokens</span><br><br>
+      <span class="fn">agent</span><span class="punct">:</span> <span class="str">"preencha o formulário com os dados da task"</span>
+    </div>
+    <p style="font-size:10px;color:var(--green-dim);opacity:.5;margin-top:12px">
+      → <a class="fn-link" href="https://aistudio.google.com/api-keys" target="_blank" rel="noopener">aistudio.google.com/api-keys</a> — gerar API key Google AI Studio
+    </p>
+    <div class="slide-number">09</div>
+  </div>
+
+  <!-- 10 EXTRAS -->
+  <div class="slide" data-slide="9">
+    <div class="prompt">cat /etc/ai_tools/extras.conf | grep -E "useful|★"</div>
+    <div class="tag">// 09 — extras & ferramentas</div>
+    <h2 class="section-title">ARSENAL COMPLETO</h2>
+    <div class="grid" style="grid-template-columns:repeat(3,1fr);max-width:860px">
+      <a class="grid-item" data-n="v0" href="https://v0.dev" target="_blank" rel="noopener">
+        <h3>v0 (Vercel)</h3>
+        <p>Geração de UI de alta qualidade one-shot. Melhor que a maioria para design/frontend.</p>
+        <span class="chip green">★ v0.dev ↗</span>
+      </a>
+      <a class="grid-item" data-n="lb" href="https://lovable.dev/" target="_blank" rel="noopener">
+        <h3>Lovable</h3>
+        <p>Similar ao v0. Bom para protótipos rápidos de apps completos.</p>
+        <span class="chip">lovable.dev ↗</span>
+      </a>
+      <a class="grid-item" data-n="nb" href="https://notebooklm.google.com/" target="_blank" rel="noopener">
+        <h3>NotebookLM</h3>
+        <p>Transforma documentos em flashcards, slides, podcasts. Estudo em outro nível.</p>
+        <span class="chip">notebooklm.google ↗</span>
+      </a>
+      <a class="grid-item" data-n="ab" href="https://agent-browser.dev/" target="_blank" rel="noopener">
+        <h3>agent-browser</h3>
+        <p>CLI da Vercel para automação browser sem gastar tokens com HTML gigante.</p>
+        <span class="chip">agent-browser.dev ↗</span>
+      </a>
+      <a class="grid-item" data-n="sk" href="https://github.com/github/spec-kit" target="_blank" rel="noopener">
+        <h3>spec-kit</h3>
+        <p>Spec-Driven Development — escreva specs, gere código automaticamente.</p>
+        <span class="chip">github/spec-kit ↗</span>
+      </a>
+      <a class="grid-item" data-n="ai" href="https://aistudio.google.com/apps" target="_blank" rel="noopener">
+        <h3>Google AI Studio</h3>
+        <p>Templates, Flash UI, VEO para vídeos, projetos com SDK Gemini embutido.</p>
+        <span class="chip">aistudio.google.com ↗</span>
+      </a>
+    </div>
+    <div class="slide-number">10</div>
+  </div>
+
+  <!-- 11 FIM -->
+  <div class="slide" data-slide="10">
+    <div class="corner-deco tl">// FIM DE TRANSMISSÃO</div>
+    <div class="prompt">exit 0 && echo "obrigado"</div>
+    <h1 class="title" style="font-size:clamp(32px,5vw,65px)">
+      KEEP<br>
+      <span style="color:var(--green-dim);font-weight:300">SHIPPING,</span><br>
+      <span class="glitch">VIBE<br>CODING.</span>
+    </h1>
+    <div class="quote-block" style="margin-top:24px">
+      <p>O melhor modelo é o que você entrega. A melhor ferramenta é a que você realmente usa.</p>
+      <cite>— pragmatismo &gt; hype</cite>
+    </div>
+    <p style="font-size:11px;color:var(--green-dim);opacity:.5;margin-top:24px;max-width:500px;line-height:2">
+      <a class="fn-link" href="https://www.youtube.com/@LucasMontano" target="_blank" rel="noopener">youtube/@LucasMontano</a> ·
+      <a class="fn-link" href="https://x.com/vercel" target="_blank" rel="noopener">x/vercel</a> ·
+      <a class="fn-link" href="https://x.com/VictorTaelin" target="_blank" rel="noopener">x/VictorTaelin</a><br>
+      <a class="fn-link" href="https://x.com/gkpacker" target="_blank" rel="noopener">x/gkpacker</a> ·
+      <a class="fn-link" href="https://x.com/theo" target="_blank" rel="noopener">x/theo</a> ·
+      <a class="fn-link" href="https://x.com/ThePrimeagen" target="_blank" rel="noopener">x/ThePrimeagen</a> ·
+      <a class="fn-link" href="https://x.com/ocodista" target="_blank" rel="noopener">x/ocodista</a>
+    </p>
+    <pre class="ascii-art">
+[PROCESS COMPLETED]
+[EXIT CODE: 0]
+[SESSION ENDED]
+    </pre>
+    <div class="slide-number">11</div>
+  </div>
+
+</div>
+
+<script>
+  // CURSOR
+  const cursor = document.getElementById('cursor');
+  document.addEventListener('mousemove', e => {
+    cursor.style.left = e.clientX + 'px';
+    cursor.style.top  = e.clientY + 'px';
+  });
+
+  // SLIDES ENGINE
+  const slides     = document.querySelectorAll('.slide');
+  const total      = slides.length;
+  let current      = 0;
+  let isAnimating  = false;
+
+  function updateUI() {
+    document.getElementById('counter').textContent =
+      String(current + 1).padStart(2,'0') + ' / ' + String(total).padStart(2,'0');
+    document.getElementById('progress').style.width =
+      ((current + 1) / total * 100) + '%';
+    // keep menu highlight in sync
+    document.querySelectorAll('.menu-item').forEach(item => {
+      item.classList.toggle('current', parseInt(item.dataset.index) === current);
+    });
+  }
+
+  function goTo(next) {
+    if (isAnimating || next < 0 || next >= total) return;
+    isAnimating = true;
+
+    const prev = current;
+    const goingForward = next > prev;
+
+    // 1. Position incoming slide off-screen instantly (disable transition momentarily)
+    slides[next].style.transition = 'none';
+    slides[next].classList.remove('active', 'exit-left', 'enter-right');
+    slides[next].classList.add(goingForward ? 'enter-right' : 'exit-left');
+
+    // 2. Force reflow so position is applied before re-enabling transition
+    slides[next].getBoundingClientRect();
+    slides[next].style.transition = '';
+
+    requestAnimationFrame(() => {
+      // Outgoing slide exits
+      slides[prev].classList.remove('active');
+      slides[prev].classList.add(goingForward ? 'exit-left' : 'enter-right');
+
+      // Incoming slide enters center
+      slides[next].classList.remove('enter-right', 'exit-left');
+      slides[next].classList.add('active');
+
+      current = next;
+      updateUI();
+
+      setTimeout(() => {
+        // Reset outgoing slide to default hidden state (off-screen right, invisible)
+        slides[prev].classList.remove('exit-left', 'enter-right');
+        isAnimating = false;
+      }, 450);
+    });
+  }
+
+  // MENU
+  const menuOverlay = document.getElementById('menuOverlay');
+  const menuBtn     = document.getElementById('menuBtn');
+  const menuClose   = document.getElementById('menuClose');
+  const menuItems   = document.querySelectorAll('.menu-item');
+
+  function openMenu() {
+    menuOverlay.classList.add('open');
+    updateMenuActive();
+  }
+  function closeMenu() {
+    menuOverlay.classList.remove('open');
+  }
+  function toggleMenu() {
+    menuOverlay.classList.contains('open') ? closeMenu() : openMenu();
+  }
+  function updateMenuActive() {
+    menuItems.forEach(item => {
+      item.classList.toggle('current', parseInt(item.dataset.index) === current);
+    });
+  }
+
+  menuBtn.addEventListener('click', toggleMenu);
+  menuClose.addEventListener('click', closeMenu);
+  menuOverlay.addEventListener('click', e => { if (e.target === menuOverlay) closeMenu(); });
+
+  menuItems.forEach(item => {
+    item.addEventListener('click', () => {
+      goTo(parseInt(item.dataset.index));
+      closeMenu();
+    });
+  });
+
+  // KEYBOARD
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { toggleMenu(); return; }
+    if (menuOverlay.classList.contains('open')) return; // block nav while menu open
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') goTo(current + 1);
+    if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')   goTo(current - 1);
+    if (e.key === 'Home') goTo(0);
+    if (e.key === 'End')  goTo(total - 1);
+  });
+
+  // MOUSE WHEEL
+  let wheelCooldown = false;
+  document.addEventListener('wheel', e => {
+    if (menuOverlay.classList.contains('open')) return;
+    if (wheelCooldown) return;
+    wheelCooldown = true;
+    e.deltaY > 0 || e.deltaX > 0 ? goTo(current + 1) : goTo(current - 1);
+    setTimeout(() => { wheelCooldown = false; }, 600);
+  }, { passive: true });
+
+  // TOUCH SWIPE
+  let touchStartX = 0;
+  document.addEventListener('touchstart', e => { touchStartX = e.touches[0].clientX; }, { passive: true });
+  document.addEventListener('touchend',   e => {
+    const diff = touchStartX - e.changedTouches[0].clientX;
+    if (Math.abs(diff) > 50) diff > 0 ? goTo(current + 1) : goTo(current - 1);
+  });
+
+  updateUI();
+</script>
+</body>
+</html>
